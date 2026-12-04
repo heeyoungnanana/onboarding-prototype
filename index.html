@@ -1,0 +1,187 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>온보딩 진행 바 프로토타입</title>
+<style>
+@font-face{font-family:"Pretendard";src:url("PretendardVariable.woff2") format("woff2-variations"),url("PretendardVariable.woff2") format("woff2");font-weight:45 920;font-display:swap}
+/* VOICE work — a portfolio prototype shown to reviewers
+   IDEA a real phone onboarding flow you can tap through
+   PICTURE the phone itself, 390x844 ratio, centred
+   COLOUR neutral ground, ink #1e2124, yellow #FFD400 accent, soft yellow chip
+   TYPE Pretendard 800 + Pretendard
+   LAYOUT laptop: phone left, short interaction notes right; phone: phone only, notes below */
+:root{color-scheme:light dark;--bg:light-dark(#eceef1,#121417);--ink:light-dark(#1e2124,#eef0f2);--sub:light-dark(#6b7178,#a3a9b0);--line:light-dark(#e3e5e8,#30343a);--y:#FFD400;--ysoft:light-dark(#FFF6CC,#3a3210);--ytext:light-dark(#966E00,#ffd84d);--card:light-dark(#fff,#1c1f23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard",-apple-system,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1040px;margin:0 auto;padding-block:clamp(20px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));display:grid;gap:40px;align-items:start}
+@media(min-width:860px){.wrap{grid-template-columns:390px minmax(0,1fr)}}
+h2,p,span,b{word-break:keep-all}
+.phone{width:min(390px,100%);aspect-ratio:390/844;margin:0 auto;background:#fff;color:#1e2124;border-radius:44px;box-shadow:0 0 0 10px #1b1d20,0 0 0 11px #3a3d42;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:14px;font-weight:700;flex:none}
+.status i{width:96px;height:26px;background:#1b1d20;border-radius:14px;display:block}
+.top{padding:6px 24px 0;flex:none}
+.nav{height:40px;display:flex;align-items:center;justify-content:space-between}
+.icon{width:40px;height:40px;border:0;background:none;font:inherit;font-size:22px;color:#1e2124;cursor:pointer;border-radius:12px;margin-left:-10px}
+.icon:hover{background:#f5f6f7}.icon[disabled]{visibility:hidden}
+.segs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.seg{height:6px;border-radius:3px;background:#e9eaec;overflow:hidden}
+.seg b{display:block;height:100%;width:0;background:var(--y);transition:width .3s ease-out}
+.seg.on b{width:100%}
+.labels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px;font-size:11px;color:#9aa0a6}
+.labels span.on{color:#1e2124;font-weight:700}
+.chip{display:inline-flex;margin-top:16px;padding:6px 12px;border-radius:999px;background:#FFF6CC;color:#966E00;font-size:13px;font-weight:700;white-space:nowrap}
+.chip.done{background:#e8f6ee;color:#16794a}
+.stage{position:relative;flex:1;overflow:hidden}
+.screen{position:absolute;inset:0;padding:16px 24px 0;display:flex;flex-direction:column;transition:transform .3s ease-out,opacity .3s ease-out}
+.screen.right{transform:translateX(100%);opacity:0}.screen.left{transform:translateX(-30%);opacity:0}
+h2{font-size:26px;line-height:1.3;letter-spacing:-.02em;margin:4px 0 6px;font-weight:800}
+.desc{color:#6b7178;font-size:15px;margin:0 0 22px}
+label.f{display:block;font-size:13px;color:#6b7178;margin:0 0 6px}
+.in{width:100%;height:52px;border:1.5px solid #e3e5e8;border-radius:12px;padding:0 14px;font:inherit;font-size:16px;color:#1e2124;background:#fff;margin-bottom:16px}
+.in:focus{outline:none;border-color:#1e2124}
+.row{display:flex;gap:8px;align-items:center}
+.row .in{margin-bottom:16px;flex:1 1 auto;width:auto}
+.row .mini{flex:none}
+.dash{color:#9aa0a6;margin-bottom:16px}
+.mini{height:52px;padding:0 14px;border-radius:12px;border:0;background:#f5f6f7;font:inherit;font-size:14px;font-weight:700;color:#1e2124;cursor:pointer;white-space:nowrap;margin-bottom:16px}
+.hint{font-size:13px;color:#16794a;margin:-8px 0 16px}
+.all{display:flex;align-items:center;gap:12px;padding:16px;border-radius:14px;background:#f5f6f7;font-weight:700;cursor:pointer;margin-bottom:8px}
+.item{display:flex;align-items:center;gap:12px;padding:12px 4px;cursor:pointer;font-size:15px}
+.item em{font-style:normal;color:#966E00;font-weight:700;margin-right:4px}
+.item small{margin-left:auto;color:#9aa0a6;font-size:13px;white-space:nowrap}
+.ck{width:24px;height:24px;border-radius:50%;border:2px solid #d5d8dc;flex:none;display:grid;place-items:center;color:#fff;font-size:14px;transition:background .15s,border-color .15s}
+.on>.ck{background:#1e2124;border-color:#1e2124}
+.btn{margin:auto 0 0;height:56px;border-radius:14px;border:0;background:var(--y);color:#1e2124;font:inherit;font-size:17px;font-weight:700;cursor:pointer;flex:none}
+.btn[disabled]{background:#f1f2f4;color:#b0b5ba;cursor:default}
+.foot{padding:12px 0 28px}
+.done-wrap{text-align:center;padding-top:30px}
+.big{width:84px;height:84px;border-radius:50%;background:var(--y);display:grid;place-items:center;margin:0 auto 18px;font-size:40px;font-weight:800;animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.sum{margin:26px 0 0;padding:16px 18px;border-radius:14px;background:#f5f6f7;text-align:left;list-style:none;font-size:15px}
+.sum li{display:flex;justify-content:space-between;padding:6px 0}
+.sum b{color:#16794a}
+.again{border:0;background:none;color:#6b7178;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:10px;margin-top:4px}
+.notes h1{font-size:clamp(28px,4vw,40px);line-height:1.15;letter-spacing:-.02em;margin:0 0 12px;font-weight:800}
+.notes>p{color:var(--sub);margin:0 0 24px;max-width:36em}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.steps li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;transition:border-color .2s,box-shadow .2s}
+.steps li.cur{border-color:var(--y);box-shadow:0 0 0 2px var(--y) inset}
+.steps .n{width:28px;height:28px;border-radius:50%;background:var(--ysoft);color:var(--ytext);display:grid;place-items:center;font-weight:800;font-size:14px}
+.steps b{display:block}.steps span{color:var(--sub);font-size:14px}
+.small{font-size:13px;color:var(--sub);margin-top:18px}
+@media(prefers-reduced-motion:reduce){.screen,.seg b{transition:none}.big{animation:none}}
+</style></head><body>
+
+<div class="wrap">
+  <div class="phone" id="phone">
+    <div class="status"><span>9:41</span><i></i><span>●●● ▮</span></div>
+    <div class="top">
+      <div class="nav"><button class="icon" id="back" aria-label="이전 단계">‹</button><button class="icon" id="close" aria-label="처음부터">×</button></div>
+      <div class="segs" id="segs"><div class="seg"><b></b></div><div class="seg"><b></b></div><div class="seg"><b></b></div><div class="seg"><b></b></div></div>
+      <div class="labels" id="labels"><span>본인 확인</span><span>정보 입력</span><span>약관 동의</span><span>완료</span></div>
+      <div class="chip" id="chip"></div>
+    </div>
+    <div class="stage" id="stage">
+      <section class="screen" data-i="0">
+        <h2>휴대폰으로<br>본인 확인을 할게요</h2>
+        <p class="desc">입력한 번호로 인증번호를 보내드려요</p>
+        <label class="f" for="tel">휴대폰 번호</label>
+        <div class="row"><input class="in" id="tel" inputmode="numeric" value="010-1234-5678"><button class="mini" id="send">인증번호 받기</button></div>
+        <div id="codeBox" hidden>
+          <p class="hint">인증번호를 보냈어요 (예시: 482915)</p>
+          <label class="f" for="code">인증번호 6자리</label>
+          <input class="in" id="code" inputmode="numeric" maxlength="6" value="482915">
+        </div>
+        <div class="foot" style="margin-top:auto"><button class="btn" id="b0" disabled style="width:100%">다음</button></div>
+      </section>
+      <section class="screen right" data-i="1">
+        <h2>기본 정보를<br>입력해 주세요</h2>
+        <p class="desc">신분증과 같은 정보로 입력해 주세요</p>
+        <label class="f" for="nm">이름</label>
+        <input class="in" id="nm" value="홍길동">
+        <label class="f" for="rr1">주민등록번호</label>
+        <div class="row"><input class="in" id="rr1" inputmode="numeric" maxlength="6" value="950101"><span class="dash">–</span><input class="in" id="rr2" inputmode="numeric" maxlength="1" value="1" style="width:56px;text-align:center"><span class="dash">●●●●●●</span></div>
+        <label class="f" for="tc">통신사</label>
+        <select class="in" id="tc"><option>SKT</option><option>KT</option><option>LG U+</option><option>알뜰폰</option></select>
+        <div class="foot" style="margin-top:auto"><button class="btn" id="b1" style="width:100%">다음</button></div>
+      </section>
+      <section class="screen right" data-i="2">
+        <h2>약관에 동의해 주세요</h2>
+        <p class="desc">이 단계만 끝나면 바로 시작할 수 있어요</p>
+        <div class="all" id="all"><span class="ck">✓</span>전체 동의하기</div>
+        <div id="terms"></div>
+        <div class="foot" style="margin-top:auto"><button class="btn" id="b2" disabled style="width:100%">동의하고 다음</button></div>
+      </section>
+      <section class="screen right" data-i="3">
+        <div class="done-wrap" id="doneWrap">
+          <div class="big">✓</div>
+          <h2>본인확인이 끝났어요</h2>
+          <p class="desc" style="margin:0">이제 바로 앱을 이용할 수 있어요</p>
+          <ul class="sum"><li>본인 확인 <b>완료</b></li><li>정보 입력 <b>완료</b></li><li>약관 동의 4개 <b>완료</b></li></ul>
+        </div>
+        <div class="foot" style="margin-top:auto;text-align:center"><button class="btn" id="b3" style="width:100%">홈으로 시작하기</button><button class="again" id="again">처음부터 다시 보기</button></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h1>지금 어디쯤인지 보이는 금융 온보딩</h1>
+    <p>12개 화면이던 온보딩을 4단계로 묶고, 진행 바와 남은 단계 안내, 완료 화면을 더했어요. 왼쪽 화면을 직접 눌러 보세요.</p>
+    <ol class="steps" id="steps">
+      <li><span class="n">1</span><div><b>본인 확인</b><span>번호 입력 후 인증. 진행 바 첫 칸이 채워져요.</span></div></li>
+      <li><span class="n">2</span><div><b>정보 입력</b><span>‘다음’을 누르면 화면이 300ms ease-out으로 밀려 들어와요.</span></div></li>
+      <li><span class="n">3</span><div><b>약관 동의</b><span>‘3 / 4 · 1단계 남았어요’ 칩이 지금 단계와 남은 단계를 글로 알려줘요.</span></div></li>
+      <li><span class="n">4</span><div><b>완료</b><span>마지막 칸까지 채워지고, 끝난 일과 다음 행동을 확실히 보여줘요.</span></div></li>
+    </ol>
+    <p class="small">이름 · 번호 · 인증번호는 모두 예시 값입니다. 포트폴리오용 프로토타입이에요.</p>
+  </div>
+</div>
+
+<script>
+{
+  const names=["본인 확인","정보 입력","약관 동의","완료"];
+  const termList=[["개인정보 수집·이용 동의"],["고유식별정보 처리 동의"],["통신사 이용약관 동의"],["서비스 이용약관 동의"]];
+  const $=id=>document.getElementById(id);
+  const screens=[...document.querySelectorAll(".screen")];
+  const segs=[...$("segs").children],labels=[...$("labels").children],stepsEl=[...$("steps").children];
+  let cur=0,sent=false;
+  const checked=termList.map(()=>false);
+
+  $("terms").innerHTML=termList.map((t,i)=>`<div class="item" data-t="${i}"><span class="ck">✓</span><span><em>[필수]</em>${t[0]}</span><small>보기</small></div>`).join("");
+
+  function render(){
+    segs.forEach((s,i)=>s.classList.toggle("on",i<=cur));
+    labels.forEach((l,i)=>l.classList.toggle("on",i===cur));
+    stepsEl.forEach((l,i)=>l.classList.toggle("cur",i===cur));
+    const left=3-cur, chip=$("chip");
+    chip.textContent=cur===3?"4 / 4 · 모든 단계 완료":`${cur+1} / 4 · ${names[cur]} · ${left}단계 남았어요`;
+    chip.classList.toggle("done",cur===3);
+    $("back").disabled=cur===0||cur===3;
+    screens.forEach((s,i)=>{s.classList.toggle("left",i<cur);s.classList.toggle("right",i>cur);s.inert=i!==cur});
+    if(cur===3){const w=$("doneWrap"),b=w.querySelector(".big");b.style.animation="none";void b.offsetWidth;b.style.animation=""}
+  }
+  function go(n){cur=Math.max(0,Math.min(3,n));render()}
+  function syncTerms(){
+    document.querySelectorAll(".item").forEach((el,i)=>el.classList.toggle("on",checked[i]));
+    const all=checked.every(Boolean);
+    $("all").classList.toggle("on",all);
+    $("b2").disabled=!all;
+  }
+  function check0(){$("b0").disabled=!(sent&&$("code").value.replace(/\D/g,"").length===6)}
+
+  $("send").onclick=()=>{sent=true;$("codeBox").hidden=false;$("send").textContent="다시 받기";check0()};
+  $("code").oninput=check0;
+  $("b0").onclick=()=>go(1);
+  $("b1").onclick=()=>{if($("nm").value.trim()&&$("rr1").value.length===6&&$("rr2").value)go(2);else $("nm").focus()};
+  $("all").onclick=()=>{const v=!checked.every(Boolean);checked.fill(v);syncTerms()};
+  $("terms").onclick=e=>{const it=e.target.closest(".item");if(!it)return;const i=+it.dataset.t;checked[i]=!checked[i];syncTerms()};
+  $("b2").onclick=()=>go(3);
+  $("b3").onclick=()=>{$("b3").textContent="홈 화면으로 이동했어요 (예시)";};
+  const reset=()=>{sent=false;$("codeBox").hidden=true;$("send").textContent="인증번호 받기";checked.fill(false);syncTerms();check0();$("b3").textContent="홈으로 시작하기";go(0)};
+  $("again").onclick=reset;$("close").onclick=reset;
+  $("back").onclick=()=>go(cur-1);
+  document.addEventListener("keydown",e=>{if(e.target.matches("input,select"))return;if(e.key==="ArrowLeft"&&cur>0&&cur<3)go(cur-1)});
+  syncTerms();render();
+}
+</script>
+</body></html>
