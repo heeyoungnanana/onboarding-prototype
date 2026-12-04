@@ -203,7 +203,7 @@ textarea:focus{border-color:var(--green);outline:none;background:#fff}
     <div class="eyebrow">Project 02 · 옷 한장</div>
     <h1>키워드 몇 개가 한 편의 이야기가 되기까지</h1>
     <p class="lead">오른쪽 화면에서 직접 기부를 진행해 보세요. 키워드와 한 줄 메모를 넣으면 AI가 시간 · 상황 묘사 · 정서적 마무리 구조로 이야기 3편을 쓰고, 어울리는 장면 사진과 나만의 기부 캐릭터까지 골라줍니다.</p>
-    <div class="status" id="status" data-mode="checking"><i></i><span id="statusText">AI 연결 확인 중</span></div>
+    <div class="status" id="status" data-mode="checking" hidden><i></i><span id="statusText">AI 연결 확인 중</span></div>
     <ol class="steps" id="steps">
       <li data-step="1"><span class="n">01</span><b>키워드 입력</b><span>감성 태그와 한 줄 메모만 입력해요</span></li>
       <li data-step="2"><span class="n">02</span><b>스토리 생성</b><span>시간 → 상황 묘사 → 정서적 마무리</span></li>
@@ -603,7 +603,7 @@ async function generate(fresh){
   if(running) return; running = true;
   $("#err").hidden = true; $("#loading").hidden = false; $("#resultArea").hidden = true; $("#s3cta").hidden = true;
   $("#s3title").textContent = "AI가 이야기를 쓰고 있어요";
-  $("#s3sub").textContent = state.mode==="live" ? "시간 · 상황 묘사 · 정서적 마무리 순서로 써요" : "데모 모드로 이야기를 조합하고 있어요";
+  $("#s3sub").textContent = state.mode==="live" ? "시간 · 상황 묘사 · 정서적 마무리 순서로 써요" : "시간 · 상황 묘사 · 정서적 마무리 순서로 써요";
   setStep(2); writingAnim();
   let data;
   const started = Date.now();
