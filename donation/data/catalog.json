@@ -1,0 +1,55 @@
+[
+ {
+  "id": "mom",
+  "src": "img/mom.jpg",
+  "desc": "창가의 햇살 아래 엄마가 아기를 품에 안은 장면",
+  "tags": [
+   "#따스함",
+   "#가족",
+   "#과거추억"
+  ],
+  "builtin": true
+ },
+ {
+  "id": "bike_kid",
+  "src": "img/bike_kid.jpg",
+  "desc": "꽃이 핀 골목에서 자전거를 타며 웃는 어린 소녀",
+  "tags": [
+   "#어린시절",
+   "#행복",
+   "#과거추억"
+  ],
+  "builtin": true
+ },
+ {
+  "id": "forest",
+  "src": "img/forest.jpg",
+  "desc": "노란 햇살이 드는 가을 숲길을 걷는 소녀와 토끼",
+  "tags": [
+   "#감성적",
+   "#여행"
+  ],
+  "builtin": true
+ },
+ {
+  "id": "bike_adult",
+  "src": "img/bike_adult.jpg",
+  "desc": "도심 거리에서 자전거를 타며 활짝 웃는 청춘",
+  "tags": [
+   "#우정",
+   "#행복",
+   "#설렘"
+  ],
+  "builtin": true
+ },
+ {
+  "id": "interview",
+  "src": "img/interview.jpg",
+  "desc": "도시 거리에서 단정한 정장 차림으로 미소 짓는 여성(첫 출근 · 면접)",
+  "tags": [
+   "#첫출근",
+   "#설렘"
+  ],
+  "builtin": true
+ }
+]

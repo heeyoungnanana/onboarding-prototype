@@ -1,0 +1,828 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>옷 한장 AI 프로토타입</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Poppins:wght@500;600&display=swap">
+<style>
+/* Layout: process panel on the left, a 390px phone running the real 옷 한장 flow on the right; phone first on narrow screens.
+   Single light look on purpose: it mirrors the app's own light UI. */
+:root{
+  --page:#EEF1EF; --surface:#FFFFFF; --soft:#F4F5F5; --line:#E7E9EA;
+  --ink:#1E2124; --ink2:#5B6166; --ink3:#9AA0A5;
+  --green:#00D88F; --green-d:#00B377; --green-soft:#E3FAF1; --dark:#2B2D30;
+  --kr:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --en:"Poppins","Noto Sans KR",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{background:var(--page);color:var(--ink)}
+body{font-family:var(--kr);letter-spacing:-.02em;-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px}
+button{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,textarea:focus-visible,.chip:focus-visible{outline:2px solid var(--green-d);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:56px;align-items:start}
+
+/* ---------- process panel ---------- */
+.panel{padding-top:24px;min-width:0}
+.eyebrow{font-family:var(--en);font-weight:600;font-size:14px;color:var(--green-d);letter-spacing:0}
+.panel h1{font-size:30px;line-height:1.35;font-weight:800;margin:10px 0 14px;text-wrap:balance}
+.panel .lead{font-size:15px;line-height:1.7;color:var(--ink2);margin:0 0 20px;max-width:46ch}
+.status{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;padding:7px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--ink3)}
+.status[data-mode="live"] i{background:var(--green)}
+.status[data-mode="demo"] i{background:#F5A524}
+.steps{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:10px}
+.steps li{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;padding:14px 16px;border-radius:12px;background:var(--surface);border:1.5px solid transparent;transition:border-color .2s,background .2s}
+.steps li .n{grid-row:span 2;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-family:var(--en);font-weight:600;font-size:13px;background:var(--soft);color:var(--ink3);transition:background .2s,color .2s}
+.steps li b{font-size:15px}
+.steps li span{font-size:13px;color:var(--ink2)}
+.steps li.on{border-color:var(--green)}
+.steps li.on .n{background:var(--green);color:#fff}
+.steps li.done .n{background:var(--green-soft);color:var(--green-d)}
+details.prompt{margin-top:18px;background:var(--surface);border-radius:12px;padding:14px 16px}
+details.prompt summary{cursor:pointer;font-weight:700;font-size:14px}
+details.prompt pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.65;color:#E4E6E8;background:#1F2126;border-radius:10px;padding:14px;margin:12px 0 0;max-height:320px;overflow:auto}
+.credit{margin-top:18px;font-size:12px;color:var(--ink3)}
+
+/* ---------- phone ---------- */
+.phone{position:relative;width:390px;height:812px;border-radius:48px;background:var(--surface);
+  box-shadow:0 0 0 10px #fff,0 0 0 11px #DADDDF,0 30px 60px -20px rgba(20,40,30,.25);overflow:hidden}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--surface);transform:translateX(100%);visibility:hidden}
+.screen.active{transform:none;visibility:visible}
+.screen.enter{animation:slideIn .3s ease-out both;visibility:visible}
+.screen.leave{animation:slideOut .3s ease-out both;visibility:visible}
+.screen.enter.back{animation-name:slideInBack}.screen.leave.back{animation-name:slideOutBack}
+@keyframes slideIn{from{transform:translateX(100%)}to{transform:none}}
+@keyframes slideOut{from{transform:none}to{transform:translateX(-30%);opacity:.6}}
+@keyframes slideInBack{from{transform:translateX(-30%);opacity:.6}to{transform:none;opacity:1}}
+@keyframes slideOutBack{from{transform:none}to{transform:translateX(100%)}}
+.sbar{flex:none;height:50px;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px;font-family:var(--en);font-weight:600;font-size:15px}
+.sbar svg{display:block}
+.body{flex:1;overflow-y:auto;padding:6px 22px 24px;scrollbar-width:none}
+.body::-webkit-scrollbar{display:none}
+.topnav{height:40px;display:flex;align-items:center}
+.icon-btn{width:36px;height:36px;margin-left:-8px;display:grid;place-items:center;border-radius:10px}
+h2.t{font-size:22px;line-height:1.4;font-weight:700;margin:6px 0 6px}
+.sub{font-size:12.5px;color:var(--ink2);margin:0}
+.sub.green{color:var(--green);font-weight:500}
+
+/* S1 택배 */
+.stepper{display:grid;grid-template-columns:repeat(4,1fr);margin:26px 0 30px;position:relative}
+.stepper::before{content:"";position:absolute;left:12.5%;right:12.5%;top:14px;height:2px;background:var(--line)}
+.stepper .bar{position:absolute;left:12.5%;top:14px;height:2px;background:var(--green);transition:width .4s ease-out}
+.stepper div.s{display:grid;justify-items:center;gap:8px;position:relative;font-size:10.5px;color:var(--ink2)}
+.stepper .dot{width:30px;height:30px;border-radius:50%;background:var(--surface);display:grid;place-items:center;color:var(--ink3)}
+.stepper .s.on .dot{color:var(--green)}
+.stepper .s.on{color:var(--ink);font-weight:500}
+.sec-h{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;margin-bottom:12px}
+.sec-h small{font-size:11px;font-weight:400;color:var(--ink3);background:var(--soft);padding:3px 8px;border-radius:6px}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:14px}
+.item-top{display:flex;gap:14px;align-items:center}
+.thumb{width:84px;height:64px;border-radius:12px;background:var(--soft);display:grid;place-items:center;flex:none}
+.item-top b{font-size:15px}
+.item-top p{margin:3px 0 8px;font-size:10.5px;color:var(--ink3);line-height:1.5}
+.qty{display:flex;align-items:center;gap:14px;font-size:13px}
+.qty button{width:20px;height:20px;border-radius:50%;background:var(--dark);color:#fff;display:grid;place-items:center;font-size:14px;line-height:1}
+.banner{margin-top:12px;height:118px;border-radius:12px;position:relative;overflow:hidden;background:#C9D6CF center/cover no-repeat}
+.banner::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.55),rgba(0,0,0,.05))}
+.banner p{position:absolute;left:14px;bottom:14px;z-index:1;margin:0;color:#fff;font-size:12px;line-height:1.5;font-weight:500;max-width:58%}
+.banner button{position:absolute;right:12px;bottom:12px;z-index:1;background:#fff;color:var(--ink);font-size:11px;font-weight:700;padding:7px 12px;border-radius:999px}
+.banner .done{position:absolute;left:14px;top:12px;z-index:1;background:var(--green);color:#fff;font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px}
+.dock{flex:none;margin:0 14px 14px;background:var(--dark);color:#fff;border-radius:18px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dock .lbl{display:inline-block;font-size:10px;font-weight:700;background:#fff;color:var(--dark);padding:2px 8px;border-radius:5px;margin-bottom:6px}
+.dock p{margin:0;font-size:10.5px;color:#C9CCCF}
+.dock strong{display:block;font-size:14px;margin-top:2px}
+.dock button{background:#45484C;color:#fff;font-weight:700;font-size:14px;padding:12px 16px;border-radius:12px;white-space:nowrap}
+.dock button:disabled{opacity:.45;cursor:not-allowed}
+
+/* S2 입력 */
+.item-tag{display:inline-flex;align-items:center;gap:6px;margin-top:20px;font-size:12px;font-weight:500;background:var(--soft);padding:6px 10px;border-radius:8px}
+.label{font-size:13px;font-weight:700;margin:24px 0 10px;display:flex;justify-content:space-between}
+.label small{font-weight:400;color:var(--ink3)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:13px;padding:8px 13px;border-radius:999px;background:var(--soft);color:var(--ink2);transition:background .15s,color .15s}
+.chip[aria-pressed="true"]{background:var(--green-soft);color:var(--green-d);font-weight:700}
+textarea{width:100%;min-height:92px;resize:none;border:1.5px solid var(--line);border-radius:14px;padding:14px;font:inherit;font-size:14px;line-height:1.6;letter-spacing:-.02em;color:var(--ink);background:var(--soft)}
+textarea:focus{border-color:var(--green);outline:none;background:#fff}
+.count{text-align:right;font-size:11px;color:var(--ink3);margin-top:6px}
+.hint{margin-top:16px;background:var(--green-soft);border-radius:12px;padding:12px 14px;font-size:12px;line-height:1.6;color:#1B6E4F}
+.cta{flex:none;padding:12px 20px 24px}
+.btn{width:100%;height:52px;border-radius:14px;background:var(--green);color:#fff;font-weight:700;font-size:16px;transition:transform .1s}
+.btn:active{transform:scale(.98)}
+.btn:disabled{background:#BFEFDC;cursor:not-allowed}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.row{display:flex;gap:10px}
+.row .ghost{flex:0 0 112px}
+
+/* S3 결과 */
+.carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:18px -22px 0;padding:4px 22px 8px;scrollbar-width:none}
+.carousel::-webkit-scrollbar{display:none}
+.card{flex:0 0 calc(100% - 26px);scroll-snap-align:center;background:var(--surface);border:2px solid var(--line);border-radius:20px;padding:12px;text-align:left;transition:border-color .15s,box-shadow .15s;min-width:0}
+.card[aria-pressed="true"]{border-color:var(--green);box-shadow:0 6px 18px -8px rgba(0,180,120,.45)}
+.card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;display:block}
+.card .story{font-size:12.5px;line-height:1.7;margin:12px 4px 10px;color:var(--ink)}
+.card .tags{display:flex;gap:6px;flex-wrap:wrap;margin:0 4px}
+.card .tags span{font-size:11px;color:var(--ink2);background:var(--soft);padding:5px 10px;border-radius:999px}
+.card .pick{display:flex;align-items:center;gap:6px;margin:12px 4px 2px;font-size:11.5px;font-weight:700;color:var(--ink3)}
+.card[aria-pressed="true"] .pick{color:var(--green-d)}
+.dots{display:flex;justify-content:center;gap:6px;margin:10px 0 0}
+.dots i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width .2s,background .2s}
+.dots i.on{width:18px;background:var(--green)}
+.fade-in{animation:fade .4s ease-out both}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.skel{margin-top:18px;border:2px solid var(--line);border-radius:20px;padding:12px}
+.skel .ph{border-radius:12px;background:linear-gradient(90deg,#F0F2F2 25%,#E5E8E8 50%,#F0F2F2 75%);background-size:200% 100%;animation:shimmer 1.2s linear infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+.writing{margin-top:16px;display:grid;gap:8px}
+.writing div{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink3);transition:color .2s}
+.writing div i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none;transition:all .2s}
+.writing div.on{color:var(--ink);font-weight:500}
+.writing div.on i{border-color:var(--green);border-top-color:transparent;animation:spin .7s linear infinite}
+.writing div.ok{color:var(--green-d)}
+.writing div.ok i{background:var(--green);border-color:var(--green)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.err{margin-top:14px;font-size:12.5px;color:#B4442F;background:#FDEEEA;border-radius:10px;padding:10px 12px}
+
+/* toast */
+.toast{position:absolute;left:18px;right:18px;bottom:96px;z-index:20;background:rgba(60,62,66,.96);color:#fff;border-radius:999px;padding:11px 16px;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+
+/* S4 결과 카드 */
+#s4{background:var(--t2,#FFE3F0)}
+.result{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 26px 20px;text-align:center;
+  background:radial-gradient(120% 70% at 50% 45%,var(--t1,#FFD3E8) 0%,var(--t2,#FFF1F7) 70%)}
+.result.pop{animation:pop .35s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes pop{from{transform:scale(.82);opacity:0}to{transform:none;opacity:1}}
+.result .tag{font-size:12px;font-weight:700;color:var(--t3,#E2559A);background:rgba(255,255,255,.7);padding:5px 12px;border-radius:999px}
+.result h3{font-size:24px;line-height:1.35;font-weight:800;margin:16px 0 0;color:var(--t3,#E2559A);text-wrap:balance}
+.result img{width:250px;max-width:80%;margin:10px 0 4px;filter:hue-rotate(var(--hue,0deg)) saturate(1.05);animation:float 3.2s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.result .line{font-size:15px;font-weight:700;color:var(--ink);margin:0 0 6px}
+.result .meta{font-size:12px;color:var(--ink2);margin:0 0 22px}
+.result .storyq{font-size:12.5px;line-height:1.65;color:var(--ink2);background:rgba(255,255,255,.6);border-radius:14px;padding:12px 14px;margin:0 0 20px;text-align:left}
+.result .btn.dark{background:var(--dark);margin-bottom:10px;font-size:14px;height:48px}
+.result .again{margin-top:8px;font-size:12.5px;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+
+/* image manager (owner only) */
+.mgr{margin-top:18px;background:var(--surface);border-radius:12px;padding:16px}
+.mgr-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.mgr-h b{font-size:14px}
+.mgr-h small{font-size:12px;color:var(--ink3);font-weight:400;margin-left:6px}
+.mgr-actions{display:flex;gap:8px}
+.mbtn{font-size:12.5px;font-weight:700;padding:8px 12px;border-radius:9px;background:var(--soft)}
+.mbtn.primary{background:var(--green);color:#fff}
+.mbtn:disabled{opacity:.45;cursor:not-allowed}
+.mgr-note{font-size:12px;line-height:1.6;color:var(--ink2);margin:10px 0 0}
+.mgr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px;max-height:520px;overflow-y:auto}
+.mi{border:1.5px solid var(--line);border-radius:10px;padding:8px;min-width:0;position:relative}
+.mi.new{border-color:var(--green)}
+.mi img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:7px;display:block}
+.mi textarea{min-height:58px;font-size:11.5px;padding:7px 8px;border-radius:8px;margin-top:6px;line-height:1.5}
+.mi .mt{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.mi .mt button{font-size:10.5px;padding:3px 7px;border-radius:999px;background:var(--soft);color:var(--ink3)}
+.mi .mt button[aria-pressed="true"]{background:var(--green-soft);color:var(--green-d);font-weight:700}
+.mi .del{position:absolute;top:12px;right:12px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:1;display:grid;place-items:center}
+.mi .badge{position:absolute;top:12px;left:12px;font-size:10px;font-weight:700;background:rgba(255,255,255,.9);padding:2px 7px;border-radius:999px}
+.mi .busy{font-size:11px;color:var(--green-d);margin-top:6px}
+.count-line{font-size:12.5px;color:var(--ink2);margin-top:14px}
+
+@media (max-width:900px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:28px}
+  .phone-col{order:-1;display:flex;justify-content:center}
+  .panel{padding-top:0}
+}
+@media (max-width:430px){
+  body{padding-block:12px}
+  .phone{width:100%;height:min(780px,calc(100dvh - 24px));border-radius:28px;box-shadow:0 0 0 1px #DADDDF}
+  .panel h1{font-size:24px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+
+<div class="wrap">
+  <section class="panel" aria-label="AI 프로세스">
+    <div class="eyebrow">Project 02 · 옷 한장</div>
+    <h1>키워드 몇 개가 한 편의 이야기가 되기까지</h1>
+    <p class="lead">오른쪽 화면에서 직접 기부를 진행해 보세요. 키워드와 한 줄 메모를 넣으면 AI가 시간 · 상황 묘사 · 정서적 마무리 구조로 이야기 3편을 쓰고, 어울리는 장면 사진과 나만의 기부 캐릭터까지 골라줍니다.</p>
+    <div class="status" id="status" data-mode="checking"><i></i><span id="statusText">AI 연결 확인 중</span></div>
+    <ol class="steps" id="steps">
+      <li data-step="1"><span class="n">01</span><b>키워드 입력</b><span>감성 태그와 한 줄 메모만 입력해요</span></li>
+      <li data-step="2"><span class="n">02</span><b>스토리 생성</b><span>시간 → 상황 묘사 → 정서적 마무리</span></li>
+      <li data-step="3"><span class="n">03</span><b>장면 매칭</b><span>이야기마다 어울리는 사진을 골라요</span></li>
+      <li data-step="4"><span class="n">04</span><b>선택 · 전달</b><span>고른 이야기가 옷과 함께 전달돼요</span></li>
+    </ol>
+    <details class="prompt">
+      <summary>AI에 보내는 실제 프롬프트 보기</summary>
+      <pre id="promptView"></pre>
+    </details>
+    <p class="count-line" id="poolLine">AI가 고를 수 있는 장면 사진 5장</p>
+    <section class="mgr" id="mgr" hidden aria-label="이미지 관리">
+      <div class="mgr-h">
+        <b>이미지 관리<small>나에게만 보여요</small></b>
+        <div class="mgr-actions">
+          <label class="mbtn" for="addFiles" style="cursor:pointer">이미지 추가</label>
+          <input type="file" id="addFiles" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <button class="mbtn primary" id="saveCat" disabled>저장하기</button>
+        </div>
+      </div>
+      <p class="mgr-note" id="mgrNote">이미지를 올리면 AI가 장면 설명과 분위기 태그를 자동으로 써요. 설명을 고친 뒤 저장하면, 다음 스토리부터 AI가 전체 목록에서 어울리는 사진을 골라요.</p>
+      <div class="mgr-grid" id="mgrGrid"></div>
+    </section>
+    <p class="credit">UI/UX · 프로토타입 나희영 · Claude Code로 제작 · 장면 이미지는 생성형 AI로 미리 제작</p>
+  </section>
+
+  <div class="phone-col">
+  <div class="phone" id="phone">
+
+    <!-- S1 택배 서비스 -->
+    <section class="screen active" id="s1" aria-label="택배 서비스">
+      <div class="sbar"><span>9:41</span><svg width="66" height="12" viewBox="0 0 66 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="#1E2124"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#1E2124"/><rect x="10" y="2.5" width="3" height="9.5" rx="1" fill="#1E2124"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#1E2124"/><path d="M30 3.2c2.6-2.4 6.4-2.4 9 0l-1.3 1.3c-1.9-1.7-4.6-1.7-6.4 0zM32.3 5.6c1.3-1.1 3.1-1.1 4.4 0L34.5 8z" fill="#1E2124"/><rect x="42.5" y=".5" width="21" height="11" rx="3" fill="none" stroke="#1E2124" opacity=".4"/><rect x="44" y="2" width="18" height="8" rx="1.8" fill="#1E2124"/></svg></div>
+      <div class="body">
+        <h2 class="t">편리한 택배서비스!</h2>
+        <p class="sub">편하게 집에서 기부 물품을 접수하실 수 있습니다</p>
+        <div class="stepper" id="stepper">
+          <span class="bar" id="stepBar" style="width:0"></span>
+          <div class="s on"><span class="dot"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z" fill="currentColor"/></svg></span>옷 수량 입력</div>
+          <div class="s" id="st2"><span class="dot"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-4-7 4z" fill="currentColor"/></svg></span>스토리 생성</div>
+          <div class="s"><span class="dot"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>접수</div>
+          <div class="s"><span class="dot"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 0v20M3 7l9 5 9-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>기부 완료</div>
+        </div>
+        <div class="sec-h">기부할 옷 수량과 추억을 전달해보세요! <small>예시</small></div>
+        <div id="items"></div>
+      </div>
+      <div class="dock">
+        <div><span class="lbl">예상 기부</span><p>당신의 옷 이야기와 함께 전달될</p><strong id="total">예상 옷 기부수 : 3벌</strong></div>
+        <button id="donate" disabled>3벌 기부하기</button>
+      </div>
+    </section>
+
+    <!-- S2 추억 입력 -->
+    <section class="screen" id="s2" aria-label="추억 입력">
+      <div class="sbar"><span>9:41</span><svg width="66" height="12" viewBox="0 0 66 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="#1E2124"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#1E2124"/><rect x="10" y="2.5" width="3" height="9.5" rx="1" fill="#1E2124"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#1E2124"/><rect x="42.5" y=".5" width="21" height="11" rx="3" fill="none" stroke="#1E2124" opacity=".4"/><rect x="44" y="2" width="18" height="8" rx="1.8" fill="#1E2124"/></svg></div>
+      <div class="body">
+        <div class="topnav"><button class="icon-btn" data-back="s1" aria-label="뒤로"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="#1E2124" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <h2 class="t">당신의 옷에 대한<br>추억을 알려주세요!</h2>
+        <p class="sub green">간단하게 입력해도 AI가 도와줘요!</p>
+        <div class="item-tag" id="itemTag">반팔티</div>
+        <div class="label">키워드 <small id="tagCount">최대 3개</small></div>
+        <div class="chips" id="chips"></div>
+        <div class="label"><label for="memo">한 줄 메모</label></div>
+        <textarea id="memo" maxlength="60" placeholder="예: 첫 아기를 품에 안던 날 입었던 반팔티"></textarea>
+        <div class="count"><span id="memoCount">0</span> / 60</div>
+        <div class="hint">긴 글을 쓰지 않아도 돼요. 키워드와 한 줄이면 AI가 이야기로 완성해요.</div>
+      </div>
+      <div class="cta"><button class="btn" id="gen">AI 스토리 생성하기</button></div>
+    </section>
+
+    <!-- S3 스토리 선택 -->
+    <section class="screen" id="s3" aria-label="스토리 선택">
+      <div class="sbar"><span>9:41</span><svg width="66" height="12" viewBox="0 0 66 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="#1E2124"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#1E2124"/><rect x="10" y="2.5" width="3" height="9.5" rx="1" fill="#1E2124"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#1E2124"/><rect x="42.5" y=".5" width="21" height="11" rx="3" fill="none" stroke="#1E2124" opacity=".4"/><rect x="44" y="2" width="18" height="8" rx="1.8" fill="#1E2124"/></svg></div>
+      <div class="body">
+        <div class="topnav"><button class="icon-btn" data-back="s2" aria-label="뒤로"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" fill="none" stroke="#1E2124" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <h2 class="t" id="s3title">AI가 이야기를 쓰고 있어요</h2>
+        <p class="sub green" id="s3sub">잠시만 기다려 주세요</p>
+        <div id="loading">
+          <div class="skel"><div class="ph" style="aspect-ratio:4/3"></div><div class="ph" style="height:12px;margin-top:14px;width:90%"></div><div class="ph" style="height:12px;margin-top:8px;width:70%"></div></div>
+          <div class="writing" id="writing">
+            <div data-w="0"><i></i>시간 · 계절을 정하는 중</div>
+            <div data-w="1"><i></i>옷이 함께한 장면을 묘사하는 중</div>
+            <div data-w="2"><i></i>정서적 마무리를 쓰는 중</div>
+            <div data-w="3"><i></i>어울리는 장면 사진을 고르는 중</div>
+          </div>
+        </div>
+        <div id="resultArea" hidden>
+          <div class="carousel" id="carousel" tabindex="0" aria-label="AI가 만든 이야기 버전"></div>
+          <div class="dots" id="dots"></div>
+        </div>
+        <div class="err" id="err" hidden></div>
+      </div>
+      <div class="cta row" id="s3cta" hidden>
+        <button class="btn ghost" id="regen">다시 만들기</button>
+        <button class="btn" id="choose">스토리 선택 완료</button>
+      </div>
+    </section>
+
+    <!-- S4 맞춤 카드 -->
+    <section class="screen" id="s4" aria-label="나의 기부 카드">
+      <div class="sbar"><span>9:41</span><svg width="66" height="12" viewBox="0 0 66 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="#1E2124"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#1E2124"/><rect x="10" y="2.5" width="3" height="9.5" rx="1" fill="#1E2124"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#1E2124"/><rect x="42.5" y=".5" width="21" height="11" rx="3" fill="none" stroke="#1E2124" opacity=".4"/><rect x="44" y="2" width="18" height="8" rx="1.8" fill="#1E2124"/></svg></div>
+      <div class="result" id="result">
+        <span class="tag">나의 기부 캐릭터</span>
+        <h3 id="charName">포근함을 담당하는 솜사탕 요정</h3>
+        <img src="img/candy.png" alt="솜사탕 모양의 기부 캐릭터">
+        <p class="line" id="charLine">당신은 옷 한장의 가치를 아는 진정한 사람!</p>
+        <p class="meta" id="charMeta">기부한 옷 3벌 · 이야기 1편</p>
+        <p class="storyq" id="charStory"></p>
+        <button class="btn dark" id="brag">당신의 첫 기부 자랑 하러가기</button>
+        <button class="btn dark" id="status2">기부 현황 확인하러 가기</button>
+        <button class="again" id="restart">처음부터 다시 해보기</button>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="#fff" stroke-width="1.8"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="toastText"></span></div>
+  </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+/* Image pool: built-ins + images the owner adds (saved to data/catalog.json + img/u/*.jpg) */
+const BUILTIN = [
+  {id:"mom",        src:"img/mom.jpg",        desc:"창가의 햇살 아래 엄마가 아기를 품에 안은 장면",               tags:["#따스함","#가족","#과거추억"], builtin:true},
+  {id:"bike_kid",   src:"img/bike_kid.jpg",   desc:"꽃이 핀 골목에서 자전거를 타며 웃는 어린 소녀",               tags:["#어린시절","#행복","#과거추억"], builtin:true},
+  {id:"forest",     src:"img/forest.jpg",     desc:"노란 햇살이 드는 가을 숲길을 걷는 소녀와 토끼",               tags:["#감성적","#여행"], builtin:true},
+  {id:"bike_adult", src:"img/bike_adult.jpg", desc:"도심 거리에서 자전거를 타며 활짝 웃는 청춘",                  tags:["#우정","#행복","#설렘"], builtin:true},
+  {id:"interview",  src:"img/interview.jpg",  desc:"도시 거리에서 단정한 정장 차림으로 미소 짓는 여성(첫 출근 · 면접)", tags:["#첫출근","#설렘"], builtin:true}
+];
+let CATALOG = BUILTIN.slice();
+let IMAGES = {};
+function indexImages(){ IMAGES = {}; for(const c of CATALOG) IMAGES[c.id] = c; $("#poolLine").textContent = "AI가 고를 수 있는 장면 사진 "+CATALOG.length+"장"; }
+function srcOf(id){ const c = IMAGES[id] || CATALOG[0]; return c._local || c.src; }
+const recent = [];   // ids shown recently, so the next round leans toward other images
+const TONES = {
+  pink:     {hue:"0deg",    t1:"#FFD3E8", t2:"#FFF1F7", t3:"#E2559A"},
+  lavender: {hue:"-45deg",  t1:"#E4D7FF", t2:"#F5F0FF", t3:"#7B5BD6"},
+  sky:      {hue:"-120deg", t1:"#CFE6FF", t2:"#EFF6FF", t3:"#3F7FD0"},
+  mint:     {hue:"-185deg", t1:"#C9F3E2", t2:"#EEFBF5", t3:"#119E6E"},
+  peach:    {hue:"35deg",   t1:"#FFE0C8", t2:"#FFF5EC", t3:"#E07A3A"}
+};
+const TAGS = ["#따스함","#과거추억","#감성적","#어린시절","#설렘","#첫출근","#가족","#여행","#우정","#행복","#졸업","#연애"];
+const state = {
+  items:[
+    {id:"tee",  name:"반팔티", qty:1, desc:"기부는 1벌부터 가능합니다.\n단, 심하게 훼손된 옷은 수거가 어려워요.", img:"mom", story:null},
+    {id:"pants",name:"바지",   qty:2, desc:"기부는 1벌부터 가능합니다.\n단, 심하게 훼손된 옷은 수거가 어려워요.", img:"forest", story:null}
+  ],
+  cur:"tee",
+  tags:new Set(["#따스함","#과거추억"]),
+  memo:"첫 아기를 품에 안던 날 입었던 반팔티",
+  results:null, sel:0, character:null, mode:"checking"
+};
+let sample = null, ctl = null, running = false;
+
+/* ---------- status / steps ---------- */
+function setMode(m){
+  state.mode = m;
+  $("#status").dataset.mode = m;
+  $("#statusText").textContent = m==="live" ? "실시간 AI 연결됨 · 매번 새 이야기를 써요"
+    : m==="demo" ? "데모 모드 · 미리 준비한 문장으로 조합해요" : "AI 연결 확인 중";
+}
+function setStep(n){
+  document.querySelectorAll("#steps li").forEach(li=>{
+    const s = +li.dataset.step;
+    li.classList.toggle("on", s===n);
+    li.classList.toggle("done", s<n);
+  });
+}
+
+/* ---------- navigation (300ms ease-out slide) ---------- */
+let curScreen = "s1";
+function go(id, back){
+  if(id===curScreen) return;
+  const from = $("#"+curScreen), to = $("#"+id);
+  from.classList.remove("active"); to.classList.add("active");
+  from.classList.add("leave"); to.classList.add("enter");
+  if(back){from.classList.add("back"); to.classList.add("back");}
+  setTimeout(()=>{from.classList.remove("leave","back"); to.classList.remove("enter","back");},320);
+  curScreen = id;
+  const body = to.querySelector(".body"); if(body && !back) body.scrollTop = 0;
+}
+document.querySelectorAll("[data-back]").forEach(b=>b.addEventListener("click",()=>{
+  if(ctl){ctl.abort(); ctl=null;}
+  go(b.dataset.back,true);
+  setStep(b.dataset.back==="s2"?1:0);
+}));
+
+/* ---------- toast ---------- */
+let tt;
+function toast(msg){
+  $("#toastText").textContent = msg;
+  $("#toast").classList.add("show");
+  clearTimeout(tt); tt = setTimeout(()=>$("#toast").classList.remove("show"),2200);
+}
+
+/* ---------- S1 ---------- */
+const ICONS = {
+  tee:'<svg width="44" height="40" viewBox="0 0 44 40" aria-hidden="true"><path d="M14 2 3 8l4 9 5-2v23h20V15l5 2 4-9L30 2c-1 3.5-4.5 5.5-8 5.5S15 5.5 14 2z" fill="#22C55E"/><path d="M14 2c1 3.5 4.5 5.5 8 5.5S29 5.5 30 2" fill="none" stroke="#15803D" stroke-width="1.5"/></svg>',
+  pants:'<svg width="40" height="44" viewBox="0 0 40 44" aria-hidden="true"><path d="M8 2h24l3 40h-11l-4-26-4 26H5z" fill="#22C55E"/><path d="M8 7h24" stroke="#15803D" stroke-width="1.5"/></svg>'
+};
+function renderItems(){
+  const box = $("#items"); box.textContent = "";
+  for(const it of state.items){
+    const el = document.createElement("div"); el.className = "item";
+    el.innerHTML = '<div class="item-top"><div class="thumb">'+ICONS[it.id]+'</div><div><b></b><p></p><div class="qty"><button aria-label="수량 빼기">−</button><span></span><button aria-label="수량 더하기">+</button></div></div></div><div class="banner"><p></p><button></button></div>';
+    el.querySelector("b").textContent = it.name;
+    el.querySelector("p").textContent = it.desc;
+    el.querySelector(".qty span").textContent = it.qty;
+    const [minus, plus] = el.querySelectorAll(".qty button");
+    minus.onclick = ()=>{ it.qty = Math.max(1,it.qty-1); renderItems(); };
+    plus.onclick  = ()=>{ it.qty = Math.min(9,it.qty+1); renderItems(); };
+    const ban = el.querySelector(".banner"), bp = ban.querySelector("p"), bb = ban.querySelector("button");
+    if(it.story){
+      ban.style.backgroundImage = 'url("'+srcOf(it.story.image)+'")';
+      bp.textContent = "“"+it.story.time+" "+it.story.scene.slice(0,26)+"…”";
+      const d = document.createElement("span"); d.className="done"; d.textContent="추억 등록 완료"; ban.appendChild(d);
+      bb.textContent = "다시 쓰기";
+    } else {
+      ban.style.backgroundImage = 'url("'+srcOf(it.img)+'")';
+      bp.textContent = "소중했던 "+it.name+",\n당신의 이야기를 들려주세요.";
+      bp.style.whiteSpace = "pre-line";
+      bb.textContent = "옷 추억 전달하기";
+    }
+    bb.onclick = ()=>openInput(it.id);
+    box.appendChild(el);
+  }
+  const total = state.items.reduce((a,b)=>a+b.qty,0);
+  const told = state.items.filter(i=>i.story).length;
+  $("#total").textContent = "예상 옷 기부수 : "+total+"벌";
+  $("#donate").textContent = total+"벌 기부하기";
+  $("#donate").disabled = told===0;
+  $("#st2").classList.toggle("on", told>0);
+  $("#stepBar").style.width = told>0 ? "25%" : "0";
+}
+$("#donate").onclick = ()=>showResult();
+
+/* ---------- S2 ---------- */
+function renderChips(){
+  const box = $("#chips"); box.textContent="";
+  for(const t of TAGS){
+    const b = document.createElement("button");
+    b.className="chip"; b.textContent=t; b.setAttribute("aria-pressed", state.tags.has(t));
+    b.onclick = ()=>{
+      if(state.tags.has(t)) state.tags.delete(t);
+      else if(state.tags.size<3) state.tags.add(t);
+      else { toast("키워드는 3개까지 고를 수 있어요"); return; }
+      renderChips(); updatePrompt();
+    };
+    box.appendChild(b);
+  }
+  $("#tagCount").textContent = state.tags.size+" / 3";
+  $("#gen").disabled = state.tags.size===0 && !state.memo.trim();
+}
+function openInput(id){
+  state.cur = id;
+  const it = state.items.find(i=>i.id===id);
+  $("#itemTag").textContent = "기부할 옷 · "+it.name;
+  if(id!=="tee" && state.memo.includes("반팔티")) state.memo = "";
+  $("#memo").value = state.memo; $("#memoCount").textContent = state.memo.length;
+  $("#memo").placeholder = "예: 첫 아기를 품에 안던 날 입었던 "+it.name;
+  renderChips(); updatePrompt();
+  go("s2"); setStep(1);
+}
+$("#memo").addEventListener("input",e=>{
+  state.memo = e.target.value; $("#memoCount").textContent = state.memo.length;
+  renderChips(); updatePrompt();
+});
+
+/* ---------- prompt ---------- */
+function buildPrompt(){
+  const it = state.items.find(i=>i.id===state.cur);
+  const imgList = candidates().map(c=>"- "+c.id+": "+c.desc+(c.tags?.length?" ("+c.tags.join(" ")+")":"")).join("\n");
+  return [
+"너는 의류 기부 서비스 '옷 한장'의 스토리 작가야.",
+"기부자가 고른 키워드와 한 줄 메모로, 기부되는 옷에 담긴 추억 이야기를 서로 다른 버전 3개로 써줘.",
+"",
+"[이야기 규칙]",
+"- 구조: time(시간·계절을 여는 짧은 구절, 쉼표로 끝남) → scene(옷이 함께한 상황 묘사 1문장) → ending(옷을 받을 사람에게 건네는 정서적 마무리 1문장)",
+"- 세 부분을 합쳐 90~130자, '~어요/~죠' 존댓말, 따뜻하지만 과장하지 않게",
+"- 메모에 없는 이름·장소·숫자 같은 구체적 사실은 지어내지 말 것",
+"- 세 버전은 시점이나 분위기를 다르게",
+"- 각 버전마다 아래 목록에서 가장 어울리는 장면 사진 id 하나(세 버전 모두 서로 다른 사진으로)",
+"- 최근에 보여준 사진("+(recent.slice(-6).join(", ")||"없음")+")은 더 잘 맞는 게 없을 때만 다시 쓸 것",
+"- 각 버전마다 해시태그 3개(# 포함, 각 5자 이내)",
+"",
+"[기부 캐릭터] 이 기부자를 표현하는 캐릭터 하나",
+"- name: '○○을 담당하는 ○○ 요정' 형식, 16자 이내",
+"- line: 기부자를 칭찬하는 한 문장, 25자 이내",
+"- tone: pink | lavender | sky | mint | peach 중 하나",
+"",
+"[장면 사진 목록]",
+imgList,
+"",
+"[입력]",
+"옷 종류: "+it.name,
+"키워드: "+([...state.tags].join(" ")||"(없음)"),
+"한 줄 메모: "+(state.memo.trim()||"(없음)"),
+"",
+'JSON으로만 답해: {"stories":[{"time":"","scene":"","ending":"","image":"mom","tags":["#..","#..","#.."]}],"character":{"name":"","line":"","tone":"pink"}}'
+  ].join("\n");
+}
+function updatePrompt(){ $("#promptView").textContent = buildPrompt(); }
+
+/* ---------- demo generator (no AI available) ---------- */
+const BANK = {
+  "#따스함":   {time:"어느 포근한 봄날,", end:"이제 이 온기가 누군가의 하루를 감싸 주길 바라요.", img:"mom", ch:["포근함을 담당하는 솜사탕 요정","pink"]},
+  "#과거추억": {time:"시간이 조금 흐른 지금,", end:"추억은 제가 간직하고, 옷은 새로운 이야기를 만나러 가요.", img:"bike_kid", ch:["추억을 담당하는 시간 여행 요정","lavender"]},
+  "#감성적":   {time:"노을이 길게 지던 저녁,", end:"그날의 빛이 다음 주인의 일상에도 스며들길 바라요.", img:"forest", ch:["감성을 담당하는 노을 요정","peach"]},
+  "#어린시절": {time:"키가 지금보다 훨씬 작던 시절,", end:"이 옷을 입을 아이도 마음껏 뛰어놀 수 있길 바라요.", img:"bike_kid", ch:["동심을 담당하는 비눗방울 요정","sky"]},
+  "#설렘":     {time:"두근거림이 가득하던 아침,", end:"그날의 설렘이 다음 주인에게도 그대로 전해지길 바라요.", img:"interview", ch:["설렘을 담당하는 봄바람 요정","peach"]},
+  "#첫출근":   {time:"처음 사원증을 목에 건 날,", end:"이 옷이 누군가의 첫걸음에도 용기가 되어 주길 바라요.", img:"interview", ch:["용기를 담당하는 햇살 요정","peach"]},
+  "#가족":     {time:"온 가족이 모였던 주말,", end:"함께였던 따뜻함이 새로운 가족에게도 닿길 바라요.", img:"mom", ch:["온기를 담당하는 솜사탕 요정","pink"]},
+  "#여행":     {time:"낯선 길을 걷던 가을날,", end:"이 옷이 또 다른 여행길의 좋은 친구가 되어 주길 바라요.", img:"forest", ch:["모험을 담당하는 산들바람 요정","mint"]},
+  "#우정":     {time:"친구와 나란히 달리던 오후,", end:"그날의 웃음소리가 이 옷에 오래 남아 있길 바라요.", img:"bike_adult", ch:["우정을 담당하는 민트 요정","mint"]},
+  "#행복":     {time:"유난히 맑았던 어느 날,", end:"받는 분의 하루에도 그만큼의 웃음이 피어나길 바라요.", img:"bike_adult", ch:["웃음을 담당하는 솜사탕 요정","pink"]},
+  "#졸업":     {time:"꽃다발을 한아름 안았던 그날,", end:"새 출발을 앞둔 누군가에게 이 옷이 힘이 되어 주길 바라요.", img:"interview", ch:["새출발을 담당하는 꽃잎 요정","peach"]},
+  "#연애":     {time:"약속 장소로 걸음을 재촉하던 저녁,", end:"이 옷에 담긴 두근거림이 또 다른 설렘으로 이어지길 바라요.", img:"bike_adult", ch:["설렘을 담당하는 솜사탕 요정","pink"]}
+};
+/* Score the pool against the chosen keywords; add a little randomness so repeats vary. */
+function scoreImages(keys){
+  return CATALOG.map(c=>{
+    let s = Math.random()*0.8;
+    for(const k of keys){ if(c.tags?.includes(k)) s += 2; if(c.desc.includes(k.slice(1))) s += 1; }
+    if(recent.includes(c.id)) s -= 1.5;
+    return {c,s};
+  }).sort((a,b)=>b.s-a.s).map(x=>x.c);
+}
+/* What the AI sees: the whole pool when small, otherwise the 40 best matches plus a few random picks. */
+function candidates(){
+  const keys = [...state.tags];
+  if(CATALOG.length<=45) return scoreImages(keys).sort(()=>Math.random()-0.5);
+  const ranked = scoreImages(keys);
+  const top = ranked.slice(0,40), rest = ranked.slice(40).sort(()=>Math.random()-0.5).slice(0,5);
+  return [...top,...rest];
+}
+const DEFAULT_KEYS = ["#따스함","#감성적","#행복"];
+function demoGenerate(){
+  const it = state.items.find(i=>i.id===state.cur);
+  const keys = [...state.tags]; for(const k of DEFAULT_KEYS) if(keys.length<3 && !keys.includes(k)) keys.push(k);
+  const memo = state.memo.trim().replace(/[.。]$/,"");
+  const scenes = memo ? [
+    memo+", 그날의 공기가 아직 이 옷에 남아 있어요.",
+    "이 "+it.name+"에는 '"+memo+"'의 기억이 고스란히 담겨 있죠.",
+    memo+". 그 순간을 떠올리면 지금도 마음이 따뜻해져요."
+  ] : [
+    "이 "+it.name+"는 제 하루하루를 묵묵히 함께해 준 옷이에요.",
+    "중요한 날마다 자연스럽게 손이 가던 옷이었죠.",
+    "입을 때마다 기분이 좋아지던, 제겐 특별한 옷이에요."
+  ];
+  const ranked = scoreImages(keys).map(c=>c.id);
+  const stories = keys.slice(0,3).map((k,i)=>{
+    const b = BANK[k];
+    const img = ranked[i] || b.img;
+    const tg = [k, ...keys.filter(x=>x!==k)].slice(0,3);
+    return {time:b.time, scene:scenes[i], ending:b.end, image:img, tags:tg};
+  });
+  const c = BANK[keys[0]].ch;
+  return {stories, character:{name:c[0], line:"당신은 옷 한장의 가치를 아는 진정한 사람!", tone:c[1]}};
+}
+
+/* ---------- validate AI output ---------- */
+function clean(v,max){ return String(v??"").replace(/\s+/g," ").trim().slice(0,max); }
+function normalize(raw){
+  const fb = demoGenerate();
+  const arr = Array.isArray(raw?.stories) ? raw.stories : [];
+  const stories = arr.slice(0,3).map((s,i)=>({
+    time: clean(s?.time,40) || fb.stories[i].time,
+    scene: clean(s?.scene,120) || fb.stories[i].scene,
+    ending: clean(s?.ending,120) || fb.stories[i].ending,
+    image: IMAGES[s?.image] ? s.image : fb.stories[i].image,
+    tags: (Array.isArray(s?.tags)?s.tags:[]).map(t=>clean(t,8)).filter(Boolean).map(t=>t.startsWith("#")?t:"#"+t).slice(0,3)
+  }));
+  while(stories.length<3) stories.push(fb.stories[stories.length]);
+  stories.forEach((s,i)=>{ if(!s.tags.length) s.tags = fb.stories[i].tags; });
+  const seen = new Set(), spare = scoreImages([...state.tags]).map(c=>c.id);
+  for(const s of stories){ if(seen.has(s.image)){ s.image = spare.find(id=>!seen.has(id)) || s.image; } seen.add(s.image); }
+  const c = raw?.character||{};
+  return {stories, character:{
+    name: clean(c.name,22) || fb.character.name,
+    line: clean(c.line,40) || fb.character.line,
+    tone: TONES[c.tone] ? c.tone : fb.character.tone
+  }};
+}
+
+/* ---------- generate (S3) ---------- */
+let wTimer;
+function writingAnim(){
+  const rows = [...document.querySelectorAll("#writing div")];
+  rows.forEach(r=>r.className=""); let i=0;
+  rows[0].className="on";
+  clearInterval(wTimer);
+  wTimer = setInterval(()=>{
+    if(i<rows.length-1){ rows[i].className="ok"; i++; rows[i].className="on"; if(i===3) setStep(3); }
+  }, state.mode==="live"?900:420);
+}
+async function generate(fresh){
+  if(running) return; running = true;
+  $("#err").hidden = true; $("#loading").hidden = false; $("#resultArea").hidden = true; $("#s3cta").hidden = true;
+  $("#s3title").textContent = "AI가 이야기를 쓰고 있어요";
+  $("#s3sub").textContent = state.mode==="live" ? "시간 · 상황 묘사 · 정서적 마무리 순서로 써요" : "데모 모드로 이야기를 조합하고 있어요";
+  setStep(2); writingAnim();
+  let data;
+  const started = Date.now();
+  if(sample && state.mode==="live"){
+    ctl = new AbortController();
+    try{
+      const opts = {modelTier:"quick", signal:ctl.signal}; if(fresh) opts.cache = false;
+      const raw = await sample.json(buildPrompt(), opts);
+      data = normalize(raw);
+    }catch(e){
+      if(e?.code==="cancelled"){ running=false; clearInterval(wTimer); return; }
+      if(["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed","session_expired"].includes(e?.code)) setMode("demo");
+      data = demoGenerate();
+      $("#err").textContent = e?.code==="rate_limited" ? "AI 요청이 많아 잠시 데모 문장으로 보여드려요. 조금 뒤 '다시 만들기'를 눌러 주세요."
+        : state.mode==="demo" ? "AI를 쓸 수 없는 환경이라 데모 문장으로 보여드려요." : "AI 연결이 잠시 끊겨 데모 문장으로 보여드려요.";
+      $("#err").hidden = false;
+    }finally{ ctl=null; }
+  } else {
+    data = demoGenerate();
+  }
+  const wait = Math.max(0, 1700-(Date.now()-started));
+  setTimeout(()=>{
+    clearInterval(wTimer);
+    document.querySelectorAll("#writing div").forEach(r=>r.className="ok");
+    state.results = data.stories; state.character = data.character; state.sel = 0;
+    for(const s of data.stories){ recent.push(s.image); } while(recent.length>12) recent.shift();
+    updatePrompt();
+    renderCards(); running = false;
+    $("#loading").hidden = true;
+    const ra = $("#resultArea"); ra.hidden = false; ra.classList.remove("fade-in"); void ra.offsetWidth; ra.classList.add("fade-in");
+    $("#s3cta").hidden = false;
+    $("#s3title").textContent = "AI가 만든 이야기예요";
+    $("#s3sub").textContent = "옆으로 넘겨 비교하고, 마음에 드는 버전을 골라주세요";
+    setStep(3); toast("스토리와 사진이 생성 되었어요!");
+  }, wait);
+}
+function renderCards(){
+  const box = $("#carousel"), dots = $("#dots"); box.textContent=""; dots.textContent="";
+  state.results.forEach((s,i)=>{
+    const c = document.createElement("button"); c.className="card"; c.setAttribute("aria-pressed", i===state.sel);
+    c.innerHTML = '<img alt=""><p class="story"></p><div class="tags"></div><div class="pick"></div>';
+    c.querySelector("img").src = srcOf(s.image);
+    c.querySelector("img").alt = IMAGES[s.image].desc;
+    c.querySelector(".story").textContent = "“ "+s.time+" "+s.scene+" "+s.ending+" ”";
+    const tg = c.querySelector(".tags"); s.tags.forEach(t=>{const sp=document.createElement("span"); sp.textContent=t; tg.appendChild(sp);});
+    c.querySelector(".pick").textContent = (i===state.sel?"✓ 선택한 이야기":"이 이야기 선택하기")+" · "+(i+1)+"/3";
+    c.onclick = ()=>{ state.sel=i; box.querySelectorAll(".card").forEach((x,j)=>{x.setAttribute("aria-pressed", j===i); x.querySelector(".pick").textContent=(j===i?"✓ 선택한 이야기":"이 이야기 선택하기")+" · "+(j+1)+"/3";}); c.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"}); };
+    box.appendChild(c);
+    const d = document.createElement("i"); if(i===0) d.className="on"; dots.appendChild(d);
+  });
+  box.scrollLeft = 0;
+}
+$("#carousel").addEventListener("scroll",()=>{
+  const box = $("#carousel"), w = box.firstElementChild?.offsetWidth+12 || 1;
+  const i = Math.round(box.scrollLeft / w);
+  $("#dots").querySelectorAll("i").forEach((d,j)=>d.classList.toggle("on", j===i));
+});
+$("#carousel").addEventListener("keydown",e=>{
+  if(e.key!=="ArrowRight" && e.key!=="ArrowLeft") return;
+  e.preventDefault();
+  const n = Math.max(0,Math.min(2,state.sel+(e.key==="ArrowRight"?1:-1)));
+  $("#carousel").children[n]?.click();
+});
+$("#gen").onclick = ()=>{ go("s3"); generate(false); };
+$("#regen").onclick = ()=>generate(true);
+$("#choose").onclick = ()=>{
+  const it = state.items.find(i=>i.id===state.cur);
+  it.story = state.results[state.sel];
+  state.lastStory = it.story;
+  renderItems(); go("s1",true); setStep(4);
+  setTimeout(()=>toast(it.name+"에 이야기가 담겼어요"),320);
+};
+
+/* ---------- S4 (350ms spring) ---------- */
+function showResult(){
+  const ch = state.character || demoGenerate().character;
+  const tone = TONES[ch.tone] || TONES.pink;
+  const s4 = $("#s4");
+  s4.style.setProperty("--t1",tone.t1); s4.style.setProperty("--t2",tone.t2); s4.style.setProperty("--t3",tone.t3); s4.style.setProperty("--hue",tone.hue);
+  $("#charName").textContent = ch.name;
+  $("#charLine").textContent = ch.line;
+  const total = state.items.reduce((a,b)=>a+b.qty,0), told = state.items.filter(i=>i.story).length;
+  $("#charMeta").textContent = "기부한 옷 "+total+"벌 · 함께 보낸 이야기 "+told+"편";
+  const st = state.lastStory;
+  $("#charStory").textContent = st ? "“ "+st.time+" "+st.scene+" "+st.ending+" ”" : "";
+  $("#charStory").hidden = !st;
+  clearTimeout(tt); $("#toast").classList.remove("show");
+  go("s4"); setStep(4);
+  const r = $("#result"); r.classList.remove("pop"); void r.offsetWidth; r.classList.add("pop");
+}
+$("#brag").onclick = async ()=>{
+  const txt = "옷 한장에서 나는 '"+$("#charName").textContent+"'! "+$("#charMeta").textContent;
+  try{ await navigator.clipboard.writeText(txt); toast("자랑 문구를 복사했어요"); }
+  catch{ toast("자랑 문구: "+txt.slice(0,30)+"…"); }
+};
+$("#status2").onclick = ()=>toast("프로토타입은 여기까지예요. 기부해 주셔서 고마워요!");
+$("#restart").onclick = ()=>{
+  state.items.forEach(i=>i.story=null); state.results=null; state.character=null; state.lastStory=null;
+  state.tags = new Set(["#따스함","#과거추억"]); state.memo = "첫 아기를 품에 안던 날 입었던 반팔티";
+  renderItems(); go("s1",true); setStep(0);
+};
+
+/* ---------- image manager (owner only) ---------- */
+let art = null, canDescribe = false;
+const pending = {added:[], removed:new Set(), dirty:false};
+function markDirty(){ pending.dirty = true; $("#saveCat").disabled = pending.added.some(a=>a.busy); }
+function validId(s){ return typeof s==="string" && /^[A-Za-z0-9_-]{1,40}$/.test(s); }
+async function loadCatalog(){
+  try{
+    const r = await fetch("data/catalog.json", {cache:"no-store"});
+    if(!r.ok) throw 0;
+    const arr = await r.json();
+    const list = (Array.isArray(arr)?arr:[]).filter(c=>validId(c?.id) && typeof c.src==="string" && /^img\/[A-Za-z0-9_\/.-]+$/.test(c.src) && typeof c.desc==="string")
+      .map(c=>({id:c.id, src:c.src, desc:clean(c.desc,80), tags:(Array.isArray(c.tags)?c.tags:[]).filter(t=>TAGS.includes(t)).slice(0,4), builtin:!!c.builtin}));
+    if(list.length) CATALOG = list;
+  }catch{ CATALOG = BUILTIN.slice(); }
+  indexImages(); renderItems(); updatePrompt();
+}
+function renderMgr(){
+  const g = $("#mgrGrid"); g.textContent = "";
+  const all = [...pending.added, ...CATALOG.filter(c=>!pending.removed.has(c.id))];
+  for(const c of all){
+    const el = document.createElement("div"); el.className = "mi"+(c._new?" new":"");
+    el.innerHTML = '<img alt=""><span class="badge"></span><button class="del" aria-label="이 이미지 빼기">×</button><textarea maxlength="80" aria-label="장면 설명"></textarea><div class="mt"></div>';
+    el.querySelector("img").src = c._local || c.src;
+    const badge = el.querySelector(".badge"); badge.textContent = c._new ? "새 이미지" : c.builtin ? "기본" : "추가함";
+    const ta = el.querySelector("textarea"); ta.value = c.desc; ta.placeholder = c.busy ? "AI가 설명을 쓰는 중…" : "어떤 장면인지 적어 주세요";
+    ta.disabled = !!c.busy;
+    ta.oninput = ()=>{ c.desc = ta.value; markDirty(); };
+    const mt = el.querySelector(".mt");
+    for(const t of TAGS){ const b=document.createElement("button"); b.textContent=t; b.setAttribute("aria-pressed", c.tags.includes(t));
+      b.onclick=()=>{ c.tags = c.tags.includes(t) ? c.tags.filter(x=>x!==t) : [...c.tags,t].slice(-4); b.setAttribute("aria-pressed", c.tags.includes(t)); markDirty(); };
+      mt.appendChild(b); }
+    el.querySelector(".del").onclick = ()=>{
+      if(c._new){ pending.added = pending.added.filter(x=>x!==c); URL.revokeObjectURL(c._local); }
+      else { if(CATALOG.length - pending.removed.size <= 3){ toast("사진은 최소 3장은 남겨 주세요"); return; } pending.removed.add(c.id); }
+      markDirty(); renderMgr();
+    };
+    if(c.busy){ const p=document.createElement("div"); p.className="busy"; p.textContent="AI가 장면을 보고 설명을 쓰는 중…"; el.appendChild(p); }
+    g.appendChild(el);
+  }
+  $("#saveCat").disabled = !pending.dirty || pending.added.some(a=>a.busy);
+}
+async function shrink(file){
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 900/Math.max(bmp.width,bmp.height));
+  const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width*s); cv.height = Math.round(bmp.height*s);
+  cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
+  return await new Promise(res=>cv.toBlob(res,"image/jpeg",0.82));
+}
+async function describe(item){
+  if(!canDescribe){ item.busy=false; return; }
+  try{
+    const r = await sample.json(
+      "이 사진은 의류 기부 서비스 '옷 한장'의 스토리 카드에 들어갈 장면 사진이야.\n"+
+      "desc: 사진 속 인물 · 장소 · 계절이나 시간 · 분위기를 한국어 한 문장(35자 이내)으로 묘사해.\n"+
+      "tags: 다음 중 어울리는 것 1~3개만 골라: "+TAGS.join(" ")+"\n"+
+      'JSON으로만 답해: {"desc":"","tags":["#.."]}',
+      {images:item.blob, modelTier:"quick"});
+    item.desc = clean(r?.desc,80) || item.desc;
+    item.tags = (Array.isArray(r?.tags)?r.tags:[]).filter(t=>TAGS.includes(t)).slice(0,3);
+  }catch(e){
+    if(["not_granted","sampling_disabled","images_unavailable","capability_disabled"].includes(e?.code)) canDescribe = false;
+  }
+  item.busy = false;
+}
+$("#addFiles").addEventListener("change", async e=>{
+  const files = [...e.target.files].slice(0,20); e.target.value = "";
+  const items = [];
+  for(const f of files){
+    try{
+      const blob = await shrink(f);
+      const it = {id:"u"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), blob, _local:URL.createObjectURL(blob), desc:"", tags:[], _new:true, busy:canDescribe};
+      pending.added.unshift(it); items.push(it);
+    }catch{ toast(f.name+" 파일을 읽지 못했어요"); }
+  }
+  if(!items.length) return;
+  markDirty(); renderMgr();
+  for(const it of items){ await describe(it); renderMgr(); }
+  if(!canDescribe) $("#mgrNote").textContent = "이 화면에서는 AI 자동 설명을 쓸 수 없어요. 장면 설명을 직접 적고 태그를 골라 저장해 주세요.";
+});
+$("#saveCat").onclick = async ()=>{
+  const missing = pending.added.find(a=>!a.desc.trim());
+  if(missing){ toast("새 이미지에 장면 설명을 적어 주세요"); return; }
+  $("#saveCat").disabled = true; $("#saveCat").textContent = "저장 중…";
+  const keep = CATALOG.filter(c=>!pending.removed.has(c.id));
+  const added = pending.added.map(a=>({id:a.id, src:"img/u/"+a.id+".jpg", desc:clean(a.desc,80), tags:a.tags, _local:a._local}));
+  const next = [...added, ...keep];
+  const files = {"data/catalog.json": {content: JSON.stringify(next.map(({id,src,desc,tags,builtin})=>({id,src,desc,tags,builtin:!!builtin})),null,1), contentType:"application/json"}};
+  for(const a of pending.added) files["img/u/"+a.id+".jpg"] = a.blob;
+  for(const id of pending.removed){ const c = IMAGES[id]; if(c && !c.builtin && c.src.startsWith("img/u/")) files[c.src] = null; }
+  try{
+    await art.publish(files);
+    CATALOG = next; pending.added = []; pending.removed = new Set(); pending.dirty = false;
+    indexImages(); renderMgr(); updatePrompt();
+    toast("저장했어요 · 이제 "+CATALOG.length+"장 중에서 골라요");
+  }catch(e){
+    const c = e?.code;
+    toast(c==="capability_disabled" ? "공개 공유 중에는 여기서 저장할 수 없어요" : c==="conflict" ? "다른 곳에서 바뀌어 새로고침돼요" : c==="too_large" ? "파일이 너무 커요. 몇 장씩 나눠 저장해 주세요" : "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요");
+    if(c==="capability_disabled") $("#mgrNote").textContent = "링크가 공개 공유 중이라 이 화면에서는 저장할 수 없어요. 공유를 잠시 끄고 저장한 뒤 다시 켜 주세요.";
+  }finally{ $("#saveCat").textContent = "저장하기"; $("#saveCat").disabled = !pending.dirty; }
+};
+
+/* ---------- boot ---------- */
+indexImages(); renderItems(); renderChips(); updatePrompt(); setStep(0);
+loadCatalog();
+(async ()=>{
+  try{ sample = window.claude?.use ? await window.claude.use("sample") : null; }catch{ sample = null; }
+  setMode(sample ? "live" : "demo");
+  if(sample){ try{ const l = await sample.limits(); canDescribe = !!l?.images; }catch{ canDescribe = false; } }
+  try{
+    art = window.claude?.use ? await window.claude.use("artifact") : null;
+    const user = window.claude?.use ? await window.claude.use("user") : null;
+    const editor = user ? await user.canEdit() : false;
+    if(art && editor){ $("#mgr").hidden = false; renderMgr(); }
+  }catch{}
+})();
+setTimeout(()=>{ if(state.mode==="checking") setMode("demo"); }, 11000);
+})();
+</script>
+
+</body></html>
